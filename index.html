@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lector de quiniela de Catamarca</title>
+<meta name="claude:search" content="Control de jugadas de quiniela de Catamarca, no oficial. Se ingresan números, importe y alcance, se elige un sorteo y la página dice si salieron y cuánto se cobraría.">
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--fg:#1c2421;--mut:#5d6963;--line:#d8d6cc;--ac:#0f6b4f;--hit:#ffe08a;--bad:#a5362a}
+@media(prefers-color-scheme:dark){:root{--bg:#121614;--card:#1b211e;--fg:#e8ede9;--mut:#9aa8a0;--line:#313b36;--ac:#4cc49a;--hit:#6b5410;--bad:#ff8c7d}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,sans-serif}
+main{max-width:560px;margin:auto;padding:16px}h1{font-size:1.4rem;margin:4px 0}h2{font-size:1rem;margin:0 0 8px}
+section,details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+input,select,textarea,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px;width:100%;min-width:0}
+button{cursor:pointer}#go{background:var(--ac);color:var(--bg);border:0;font-weight:700;margin-top:10px}
+.row{display:grid;grid-template-columns:1fr 1fr 1.2fr 42px;gap:6px;margin-bottom:6px}.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+label,small,p.m{color:var(--mut);font-size:.85rem}summary{cursor:pointer;font-weight:600}
+.big{font-size:1.5rem;font-weight:800}.win{color:var(--ac)}.lose{color:var(--bad)}
+ol{display:grid;grid-template-rows:repeat(10,auto);grid-auto-flow:column;gap:2px 16px;padding:0;margin:8px 0;list-style:none;font-variant-numeric:tabular-nums}
+li{padding:1px 8px;border-radius:4px}li.h{background:var(--hit);font-weight:700}li span{color:var(--mut);display:inline-block;width:2em}
+</style></head><body><main>
+<h1>Lector de quiniela · Catamarca</h1>
+<p class="m">No es un sitio oficial. Antes de tirar o cobrar una boleta, confirmá con el extracto oficial en la agencia.</p>
+<section><h2>1. Sorteo</h2><div class="two"><label>Fecha<select id="fecha"></select></label><label>Turno<select id="turno"></select></label></div></section>
+<section><h2>2. Tus números</h2>
+<div class="row"><small>Número</small><small>Importe $</small><small>Jugado a</small><span></span></div>
+<div id="bets"></div><button id="add" type="button">+ Agregar número</button><button id="go" type="button">¿Saqué plata?</button></section>
+<section id="out" hidden aria-live="polite"></section>
+<section><h2>Extracto del sorteo</h2><ol id="ext"></ol></section>
+<details><summary>Cargar un sorteo nuevo</summary>
+<p class="m">Los sorteos se actualizan solos. Si falta alguno, copiá los 20 números de <a href="https://www.tujugada.com.ar/quiniela-catamarca.asp" target="_blank" rel="noopener">Tu Jugada</a> y pegalos en orden, del 1° al 20°. Queda guardado en este navegador.</p>
+<div class="two"><label>Fecha<input type="date" id="nf"></label><label>Turno<select id="nt"></select></label></div>
+<p><textarea id="nn" rows="5" placeholder="1: 1234  2: 5678 ..."></textarea></p><button id="save" type="button">Guardar sorteo</button><p id="msg" class="m"></p></details>
+<details><summary>Cuánto paga (revisalo)</summary>
+<p class="m">Veces lo apostado, a la cabeza. Son valores de referencia, no confirmados para Catamarca: preguntá en tu agencia y corregilos acá. A los 5, 10 o 20 se divide por 5, 10 o 20. No calcula redoblona ni descuentos.</p>
+<div class="two"><label>1 cifra<input type="number" id="m1" value="7"></label><label>2 cifras<input type="number" id="m2" value="70"></label><label>3 cifras<input type="number" id="m3" value="500"></label><label>4 cifras<input type="number" id="m4" value="3500"></label></div></details>
+</main>
+<script>
+const BASE={}, T=["Primera","Matutina","Vespertina","de la Tarde","Nocturna"], $=i=>document.getElementById(i);
+const load=k=>{try{return JSON.parse(localStorage.getItem(k))||{}}catch(e){return {}}};
+const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
+let mine=load("q-sorteos"), D={};
+const merge=()=>{D={};for(const s of [BASE,mine])for(const f in s)D[f]=Object.assign(D[f]||{},s[f])};
+const fmt=f=>f.split("-").reverse().join("/");
+const opt=(el,list,label,sel)=>{el.innerHTML="";list.forEach(v=>el.add(new Option(label(v),v)));if(list.includes(sel))el.value=sel};
+function dates(f,t){merge();opt($("fecha"),Object.keys(D).sort().reverse(),fmt,f);turns(t)}
+function turns(t){const l=T.filter(x=>D[$("fecha").value][x]);opt($("turno"),l,x=>x,t||l[l.length-1]);show([])}
+const nums=()=>D[$("fecha").value][$("turno").value].split(" ");
+function show(hits){$("ext").innerHTML=nums().map((n,i)=>`<li class="${hits.includes(i)?"h":""}"><span>${i+1}°</span>${n}</li>`).join("");if(!hits.length)$("out").hidden=true}
+function addRow(b={}){const r=document.createElement("div");r.className="row";
+r.innerHTML='<input class="n" inputmode="numeric" maxlength="4" placeholder="ej. 48" aria-label="Número"><input class="a" type="number" min="0" inputmode="decimal" aria-label="Importe"><select class="p" aria-label="Jugado a"><option value="1">A la cabeza</option><option value="5">A los 5</option><option value="10">A los 10</option><option value="20">A los 20</option></select><button type="button" aria-label="Quitar">×</button>';
+r.querySelector(".n").value=b.n||"";r.querySelector(".a").value=b.a||"100";r.querySelector(".p").value=b.p||"1";
+r.querySelector("button").onclick=()=>{r.remove();if(!$("bets").children.length)addRow();$("out").hidden=true};$("bets").append(r)}
+const money=x=>"$"+x.toLocaleString("es-AR",{maximumFractionDigits:2});
+function check(){if(!$("fecha").value)return;const ex=nums(),rows=[...$("bets").children].map(r=>({n:r.querySelector(".n").value.trim(),a:r.querySelector(".a").value,p:r.querySelector(".p").value}));
+store("q-jugadas",rows);let total=0,bet=0,all=[],lines=[],bad=false;
+for(const b of rows){if(!b.n)continue;if(!/^\d{1,4}$/.test(b.n)||!(+b.a>0)){bad=true;lines.push(`<p class="lose">Revisá la jugada "${b.n.replace(/[<&"]/g,"")}": número de 1 a 4 cifras e importe mayor a 0.</p>`);continue}
+const pos=ex.map((v,i)=>v.endsWith(b.n)?i:-1).filter(i=>i>=0),ok=pos.filter(i=>i<+b.p);bet+=+b.a;
+const prize=ok.length*b.a*$("m"+b.n.length).value/b.p;total+=prize;all.push(...ok);
+const where=a=>a.map(i=>i+1+"°").join(", ");
+lines.push(ok.length?`<p class="win"><b>${b.n}</b>: salió en ${where(ok)} → ${money(prize)}</p>`:`<p><b>${b.n}</b>: no ganó${pos.length?` (salió en ${where(pos)}, fuera de lo que jugaste)`:""}</p>`)}
+if(!lines.length){lines=['<p>Ingresá al menos un número.</p>']}
+const head=!bet?"":total>0?`<div class="big win">Sí, sacaste ${money(total)}</div>`:`<div class="big lose">${bad?"Las jugadas válidas no ganaron":"No sacaste plata"}</div>`;
+show(all);$("out").innerHTML=head+lines.join("")+(bet?`<small>${$("turno").value} del ${fmt($("fecha").value)} · apostado ${money(bet)}</small>`:"");$("out").hidden=false}
+$("go").onclick=check;$("add").onclick=()=>addRow();$("fecha").onchange=()=>turns();$("turno").onchange=()=>show([]);
+$("bets").oninput=()=>$("out").hidden=true;
+T.forEach(t=>$("nt").add(new Option(t,t)));
+$("save").onclick=()=>{const f=$("nf").value,l=($("nn").value.match(/(?<!\d)\d{4}(?!\d)/g)||[]);
+if(!f){$("msg").textContent="Elegí la fecha.";return}
+if(l.length!==20){$("msg").textContent=`Encontré ${l.length} números de 4 cifras y tienen que ser 20.`;return}
+(mine[f]=mine[f]||{})[$("nt").value]=l.join(" ");const ok=store("q-sorteos",mine);dates(f,$("nt").value);$("msg").textContent=ok?"Guardado y seleccionado.":"Cargado, pero este navegador no permite guardarlo."};
+const saved=load("q-jugadas");(Array.isArray(saved)&&saved.length?saved:[{}]).forEach(addRow);
+const mult=load("q-paga");["m1","m2","m3","m4"].forEach(i=>{if(mult[i])$(i).value=mult[i];$(i).oninput=()=>{mult[i]=$(i).value;store("q-paga",mult);$("out").hidden=true}});
+fetch("data.json?"+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{Object.assign(BASE,d);dates()})
+.catch(()=>{merge();if(Object.keys(D).length)dates();$("out").innerHTML='<p class="lose">No pude cargar los sorteos. Probá recargar la página.</p>';$("out").hidden=false});
+</script></body></html>
